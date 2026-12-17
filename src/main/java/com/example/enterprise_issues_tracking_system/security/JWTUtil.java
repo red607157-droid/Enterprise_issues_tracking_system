@@ -60,7 +60,7 @@ public class JWTUtil {
     public boolean isTokenValid(String token) {
         try {
             return extractClaims(token).getExpiration().after(new Date());
-        } catch (JwtException e) {
+        } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
     }

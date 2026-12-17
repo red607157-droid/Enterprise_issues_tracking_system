@@ -7,6 +7,7 @@ import com.example.enterprise_issues_tracking_system.dto.IssueUpdateRequest;
 import com.example.enterprise_issues_tracking_system.entity.*;
 import com.example.enterprise_issues_tracking_system.event.AuditEvent;
 import com.example.enterprise_issues_tracking_system.exception.ImmutableFieldException;
+import com.example.enterprise_issues_tracking_system.exception.InvalidRequestException;
 import com.example.enterprise_issues_tracking_system.exception.InvalidStatusTransitionException;
 import com.example.enterprise_issues_tracking_system.exception.ResourceNotFoundException;
 import com.example.enterprise_issues_tracking_system.mapper.IssueMapper;
@@ -61,7 +62,7 @@ public class IssueService {
             return;
         }
         projectMemberRepository.findMembership(projectId, assigneeId)
-                .orElseThrow(() -> new AccessDeniedException("Assignee is not a member of the project"));
+                .orElseThrow(() -> new InvalidRequestException("Assignee is not a member of the project"));
     }
 
     private void publish(AuditAction action, Long projectId, Long issueId, String details) {

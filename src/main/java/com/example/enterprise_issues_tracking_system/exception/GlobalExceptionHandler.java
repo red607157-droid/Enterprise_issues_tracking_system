@@ -19,12 +19,15 @@ import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+
+    private static final String UNIQUE_VIOLATION = "23505";
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleForbidden(Exception exception, HttpServletRequest request) {
@@ -113,17 +116,27 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, exception.getMessage(), request, null);
     }
 
-    @ExceptionHandler({MissingServletRequestParameterException.class,
-            MissingServletRequestPartException.class, MultipartException.class})
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class})
     public ResponseEntity<ErrorResponse> handleMissingInput(Exception exception, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, exception.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException exception, HttpServletRequest request) {
+        log.warn("Invalid multipart request on {} {}: {}", request.getMethod(), request.getRequestURI(), exception.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "Invalid multipart request", request, null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(
             DataIntegrityViolationException exception, HttpServletRequest request) {
-        log.warn("Data integrity violation on {} {}: {}", request.getMethod(), request.getRequestURI(), exception.getMostSpecificCause().getMessage());
-        return build(HttpStatus.CONFLICT, "The request conflicts with existing data", request, null);
+        Throwable cause = exception.getMostSpecificCause();
+        if (cause instanceof SQLException sql && UNIQUE_VIOLATION.equals(sql.getSQLState())) {
+            log.warn("Unique violation on {} {}: {}", request.getMethod(), request.getRequestURI(), cause.getMessage());
+            return build(HttpStatus.CONFLICT, "The request conflicts with existing data", request, null);
+        }
+        log.error("Unexpected data integrity violation on {} {}", request.getMethod(), request.getRequestURI(), exception);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error has occurred", request, null);
     }
 
     @ExceptionHandler(Exception.class)

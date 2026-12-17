@@ -18,6 +18,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.sql.SQLException;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -93,7 +95,8 @@ class AuthControllerTest {
 
     @Test
     void register_whenDatabaseRejectsDuplicate_shouldReturn409() throws Exception {
-        when(authService.register(any())).thenThrow(new DataIntegrityViolationException("duplicate key"));
+        when(authService.register(any())).thenThrow(
+                new DataIntegrityViolationException("duplicate key", new SQLException("duplicate", "23505")));
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)

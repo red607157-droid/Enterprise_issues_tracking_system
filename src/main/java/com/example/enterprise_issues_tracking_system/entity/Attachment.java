@@ -49,4 +49,9 @@ public class Attachment {
     public void softDelete() {
         deletedAt = LocalDateTime.now();
     }
+
+    @PrePersist
+    void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
 }

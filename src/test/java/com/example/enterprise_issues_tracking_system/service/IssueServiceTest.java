@@ -136,7 +136,7 @@ class IssueServiceTest {
         when(projectMemberRepository.findMembership(projectId, callerId)).thenReturn(Optional.of(callerMembership));
         when(projectMemberRepository.findMembership(projectId, assigneeId)).thenReturn(Optional.empty());
 
-        assertThrows(AccessDeniedException.class, () -> issueService.createIssue(request));
+        assertThrows(InvalidRequestException.class, () -> issueService.createIssue(request));
         verify(issueRepository, never()).save(any());
     }
 
@@ -525,7 +525,7 @@ class IssueServiceTest {
         when(projectMemberRepository.findMembership(projectId, callerId)).thenReturn(Optional.of(buildMembership(projectId, callerId, Role.PROJECT_MANAGER)));
         when(projectMemberRepository.findMembership(projectId, newAssigneeId)).thenReturn(Optional.empty());
 
-        assertThrows(AccessDeniedException.class, () -> issueService.updateIssue(existingIssueId, request));
+        assertThrows(InvalidRequestException.class, () -> issueService.updateIssue(existingIssueId, request));
         verify(issueRepository, never()).save(any());
     }
 
