@@ -209,14 +209,16 @@ Caching (Spring Cache + Redis), async processing (`@Async`, events), Testcontain
 
 ## 14. Revised DevOps Phases (Kubernetes moved later)
 
-Reasoning: deploying via Docker Compose to a real server first teaches you deployment fundamentals — networking, environment config, process management, basic monitoring — without the added complexity of an orchestrator. Kubernetes is much easier to learn once you've operated a containerized app in production at least once.
+Reasoning: deploying via Docker Compose to a real server first teaches you deployment fundamentals — networking, environment config, process management, basic monitoring — without the added complexity of an orchestrator. Nginx is introduced after containerization so you can first understand Docker networking, then put a reverse proxy in front of the API. Kubernetes is much easier to learn once you've operated a containerized app in production at least once.
 
 ```
-Docker
+Dockerfile + Docker Compose
+  ↓
+Nginx reverse proxy in the Compose network
   ↓
 CI (build, test, lint, image build)
   ↓
-Deploy via Docker Compose to a VPS
+Deploy via Docker Compose to a VPS (Nginx handles public HTTP/HTTPS traffic)
   ↓
 Monitoring & Logging (Prometheus, Grafana, structured logs)
   ↓
@@ -263,44 +265,63 @@ Kubernetes migration
 
 ### Phase 5 — Containerization
 - Dockerfile (multi-stage build), docker-compose.yml (app + Postgres + Redis)
+- Configure Docker networks and persistent volumes; keep the database off the public host ports
+- Use environment variables/secrets for configuration; do not commit credentials
 
-**Acceptance criteria:** `docker-compose up` gives a fully working API with one command, documented in README.
+**Acceptance criteria:** `docker compose up` gives a fully working API and its dependencies with one command, documented in README. Data survives container recreation.
 
-### Phase 6 — CI Pipeline
+### Phase 6 — Nginx Reverse Proxy
+- Add Nginx as a separate service in Docker Compose (for example, use the `nginx:alpine` image)
+- Configure Nginx to forward `/api/` requests to the Spring Boot service using the Compose service name and internal port (for example, `backend:8080`)
+- Configure and understand proxy headers: `Host`, `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`
+- Publish only Nginx's public HTTP port at this stage; keep Spring Boot and PostgreSQL accessible only inside the Docker network
+- Verify routing, error handling, and access logs; document the Nginx configuration
+- Do not add load balancing or complex caching yet; keep the initial setup to one backend instance
+
+**Acceptance criteria:** Requests sent through Nginx reach the correct Spring Boot endpoints; the API works through the proxy in Postman; backend and database ports are not publicly exposed; the setup works after recreating the Compose stack.
+
+### Phase 7 — CI Pipeline
 - GitHub Actions: lint → test → build image → (optionally) push to a registry
+- Validate the Docker build and Compose configuration in CI where practical
 
 **Acceptance criteria:** Every PR triggers pipeline; broken tests block merge.
 
-### Phase 7 — Deploy to a VPS via Docker Compose
-- Provision a small VPS, deploy manually first, then scripted
-- Environment-specific configs (dev/staging/prod), secrets via `.env` (not committed)
+### Phase 8 — Deploy to a VPS via Docker Compose
+- Provision a small VPS and deploy the Compose stack; deploy manually first, then automate
+- Point a domain to the VPS and configure HTTPS for Nginx using a trusted certificate (e.g., Let's Encrypt)
+- Configure HTTP-to-HTTPS redirection, certificate renewal, and Spring Boot forwarded-header handling
+- Use environment-specific configs (dev/staging/prod); keep secrets outside Git (a server-side `.env` with restricted permissions or a secrets manager)
+- Expose only the required public ports (normally 80 and 443)
 
-**Acceptance criteria:** API reachable over HTTPS on a real server; deployment steps documented in the deployment guide.
+**Acceptance criteria:** API is reachable over HTTPS through Nginx on a real server; HTTP redirects to HTTPS; backend and database ports remain private; deployment and certificate-renewal steps are documented.
 
-### Phase 8 — Monitoring & Logging
+### Phase 9 — Monitoring & Logging
 - Spring Boot Actuator + Prometheus + Grafana dashboard
 - Centralized logs (e.g., Loki or ELK)
+- Include Nginx access/error logs in the operational logging plan
 
 **Acceptance criteria:** Dashboard shows live request metrics; a simulated failure is visible in logs and alerts.
 
-### Phase 9 — Infrastructure as Code
+### Phase 10 — Infrastructure as Code
 - Terraform scripts to provision the same environment currently set up manually
 
 **Acceptance criteria:** Environment can be destroyed and recreated from Terraform alone.
 
-### Phase 10 — Kubernetes Migration
+### Phase 11 — Kubernetes Migration
 - Move from Compose to Kubernetes (start local via Minikube/kind)
 - Health checks, readiness/liveness probes, ConfigMaps/Secrets
+- Understand how ingress in Kubernetes relates to the reverse-proxy role Nginx played in the Compose/VPS setup
 
 **Acceptance criteria:** App runs on Kubernetes with the same functionality; a pod crash self-heals without data loss.
 
-### Phase 11 — Security Hardening & Final Review
+### Phase 12 — Security Hardening & Final Review
 - Full Section 8 checklist implemented
+- Review proxy and deployment security: trusted forwarded headers, TLS configuration, rate limits where appropriate, and no direct public access to backend/database ports
 - Senior-engineer-style review across the whole codebase (Section 16)
 
-**Acceptance criteria:** No hardcoded secrets, all endpoints enforce correct role checks, review checklist passed.
+**Acceptance criteria:** No hardcoded secrets, all endpoints enforce correct role checks, HTTPS is correctly configured, and the review checklist is passed.
 
-*(Frontend, if you choose to add it later, becomes Phase 12+ — entirely optional and out of scope for this roadmap.)*
+*(Frontend, if you choose to add it later, becomes Phase 13+ — entirely optional and out of scope for this roadmap.)*
 
 ---
 
