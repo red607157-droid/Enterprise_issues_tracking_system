@@ -11,11 +11,10 @@ function logout(){if(S.r)fetch('/auth/logout',{method:'POST',headers:{'Content-T
 async function api(path,o={},retry=true){
   const h={};if(S.t)h.Authorization='Bearer '+S.t;if(o.body)h['Content-Type']='application/json';
   const r=await fetch(path,{method:o.method||'GET',headers:h,body:o.form||(o.body&&JSON.stringify(o.body))});
-  if(r.status===401&&retry&&S.r&&!path.startsWith('/auth/')){
-    const f=await fetch('/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refreshToken:S.r})});
-    if(f.ok){save(await f.json());return api(path,o,false)}
-    logout();throw new Error('Session expired, please sign in again');
-  }
+    if(r.status===401&&retry&&S.r&&!path.startsWith('/auth/')){
+      if(await refresh())return api(path,o,false);
+      logout();throw new Error('Session expired, please sign in again');
+    }
   if(r.status===204)return null;
   const d=(r.headers.get('content-type')||'').includes('json')?await r.json():null;
   if(!r.ok){const e=new Error((d&&(d.message||d.error))||r.statusText);e.status=r.status;e.errors=d&&d.errors;throw e}
@@ -113,6 +112,12 @@ const H={
 };
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.dataset.do)run(()=>H[f.dataset.do](Object.fromEntries(new FormData(f)),f.dataset.arg,f))});
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b)run(()=>H[b.dataset.do]({},b.dataset.arg,b))});
+let refreshing=null;
+function refresh(){
+  return refreshing||(refreshing=fetch('/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refreshToken:S.r})})
+    .then(async f=>{if(!f.ok)return false;save(await f.json());return true})
+    .finally(()=>{refreshing=null}));
+}
 async function route(){
   const a=location.hash.split('/')[1],b=location.hash.split('/')[2];
   if(!S.t&&a!=='login'){go('#/login');return}
