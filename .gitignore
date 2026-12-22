@@ -33,3 +33,4 @@ build/
 
 .env
 application-local.properties
+nginx/certs/
