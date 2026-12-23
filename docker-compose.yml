@@ -1,5 +1,6 @@
 services:
   db:
+    restart: unless-stopped
     image: postgres:18
     environment:
       POSTGRES_DB: eits
@@ -13,6 +14,7 @@ services:
       timeout: 3s
       retries: 10
   app:
+    restart: unless-stopped
     build: .
     depends_on:
       db:
@@ -27,6 +29,7 @@ services:
     volumes:
       - uploads:/app-data/uploads
   nginx:
+    restart: unless-stopped
     image: nginx:alpine
     depends_on:
       - app
